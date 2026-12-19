@@ -1,5 +1,10 @@
 # CALDERA VEIN: 24 Sorties, 48 Stages, 6 Fronts, 36 Cockpit Refits, 44 Feats — Fuel, Damage & Thermal Decisions Over a Lava Lake
 
+[![make.fun · best-flight-game-20261219-1200](https://make.fun/badge/best-flight-game-20261219-1200.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![rank](https://make.fun/badge/best-flight-game-20261219-1200/junod1908/caldera-vein-20261219/rank.svg)](https://make.fun/bounty/best-flight-game-20261219-1200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+[![reward](https://make.fun/badge/best-flight-game-20261219-1200/junod1908/caldera-vein-20261219/reward.svg)](https://make.fun/bounty/best-flight-game-20261219-1200?utm_source=github&utm_medium=readme&utm_campaign=best-flight-game-20261219-1200)
+
+
 Ride rising thermal columns inside an active caldera to gain free altitude. The heat you borrow cooks the aircraft: spend fuel on a cold climb, or take damage in the updraft, while six vent fronts race toward eruption. Seal the glowing cracks before pressure wins.
 
 ## Campaign scale

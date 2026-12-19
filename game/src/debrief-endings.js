@@ -1,0 +1,37 @@
+import { PALETTE as P } from './palette-poster.js';
+import { text, panel } from './draw-primitives.js';
+import { drawHeroAircraft } from './aircraft-hero.js';
+import { drawCaldera } from './terrain-caldera.js';
+import { FEATS } from './feats-44.js';
+export function drawEnding(ctx, state, clickTargets) {
+  drawCaldera(ctx, state, state.time);
+  ctx.fillStyle = '#14131ddc'; ctx.fillRect(0, 0, 1280, 720);
+  text(ctx, state.outcome === 'win' ? 'VEIN SEALED' : 'SORTIE LOST', 640, 86, 54, state.outcome === 'win' ? P.gold : P.lava, 900, 'center');
+  drawHeroAircraft(ctx, state, 640, 334, 0.66, 0);
+  panel(ctx, 52, 126, 426, 405, P.gold);
+  panel(ctx, 802, 126, 426, 405, P.lava);
+  text(ctx, 'WIN / VEIN SEALED', 76, 165, 27, P.gold, 900);
+  text(ctx, '6 FRONTS / CALDERA INTEGRITY 100%', 76, 199, 15, P.bone, 800);
+  text(ctx, '24 SORTIES / 48 STAGES', 76, 225, 15, P.bone, 800);
+  text(ctx, 'SCORE    ' + state.score.toLocaleString('en-US'), 76, 287, 24, P.gold, 900);
+  text(ctx, 'SEALS    ' + state.stats.seals + '     LANDINGS    ' + state.stats.landings, 76, 328, 16, P.bone, 700);
+  text(ctx, 'THERMAL    ' + Math.floor(state.stats.thermalSeconds) + ' SEC', 76, 359, 16, P.bone, 700);
+  text(ctx, 'FUEL USED    ' + Math.round(state.stats.fuelUsed), 76, 390, 16, P.bone, 700);
+  text(ctx, 'AIRFRAME    ' + Math.round(Object.values(state.parts).reduce((a,b)=>a+b,0)/6) + '%', 76, 421, 16, P.bone, 700);
+  text(ctx, 'PLAY AGAIN / FULL RUN', 76, 482, 17, P.gold, 900);
+  text(ctx, 'LOSE / ERUPTION · AIRFRAME LOST', 826, 165, 23, P.lava, 900);
+  text(ctx, 'ZERO HULL / DRY TANKS / CLOCK ZERO', 826, 199, 15, P.bone, 800);
+  text(ctx, 'SORTIE    ' + state.sortie + ' / 24', 826, 253, 20, P.bone, 800);
+  text(ctx, 'SCORE    ' + state.score.toLocaleString('en-US'), 826, 287, 24, P.gold, 900);
+  text(ctx, 'PRESSURE    ' + Math.round(state.pressure) + '%', 826, 328, 16, P.bone, 700);
+  text(ctx, 'FUEL    ' + Math.round(state.fuel) + '%     SEALANT    ' + state.sealant, 826, 359, 16, P.bone, 700);
+  text(ctx, 'LOSS CAUSE    ' + (state.outcome === 'win' ? 'ERUPTION CLOCK ZERO' : state.reason), 826, 390, 16, P.lava, 900);
+  text(ctx, 'PLAY AGAIN / RETRY SORTIE', 826, 482, 17, P.gold, 900);
+  text(ctx, '44 FEATS EARNED  ' + state.feats.length + ' / 44', 640, 564, 20, P.bone, 800, 'center');
+  FEATS.slice(0, 8).forEach((feat, i) => text(ctx, (state.feats.includes(feat.id) ? '◆ ' : '◇ ') + feat.name, 268 + (i%4)*190, 600 + Math.floor(i/4)*25, 13, state.feats.includes(feat.id) ? P.gold : P.muted, 700));
+  panel(ctx, 490, 645, 300, 50, P.orange);
+  text(ctx, 'R / ENTER  ·  RUN IT AGAIN', 640, 677, 20, P.bone, 900, 'center');
+  clickTargets.push({x:52,y:430,w:426,h:101,action:()=>window.__caldera.restartCampaign()});
+  clickTargets.push({x:802,y:430,w:426,h:101,action:()=>window.__caldera.retrySortie()});
+  clickTargets.push({x:490,y:645,w:300,h:50,action:()=>window.__caldera.restartCampaign()});
+}

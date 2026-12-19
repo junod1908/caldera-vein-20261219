@@ -97,8 +97,9 @@ export function drawCockpitHud(ctx, state, effects) {
   ctx.fillStyle = '#161820'; ctx.fillRect(0, 463, 1280, 257);
   ctx.fillStyle = '#34323a'; ctx.fillRect(0, 458, 1280, 15);
   drawArtificialHorizon(ctx, 505, 484, 102, 67, state.pitch, state.bank);
-  const gauges = [['RPM', state.throttle * 100, 100, '%', P.gold], ['ALT', state.altitude, 6000, 'FT', P.green], ['SPD', state.speed, 240, 'KT', P.green], ['HEAT', state.heat, 120, '°C', P.lava], ['FUEL', state.fuel, 100, '%', P.gold], ['HULL', Object.values(state.parts).reduce((a,b)=>a+b,0)/6,100,'%',P.green], ['CLIMB', state.sink + 100, 200, 'FT/S', P.gold], ['HDG', state.heading, 360, '°', P.bone], ['VEIN', state.integrity, 100, '%', P.orange], ['TIME', state.clock, 420, 'SEC', P.gold]];
-  gauges.forEach((g, i) => drawCockpitDial(ctx, 104 + i * 118, 584, g));
+  const gauges = [['RPM', state.throttle * 100, 100, '%', P.gold], ['ALT', state.altitude, 6000, 'FT', P.green], ['SPD', state.speed, 240, 'KT', P.green], ['HEAT', state.heat, 120, '°C', P.lava], ['FUEL', state.fuel, 100, '%', P.gold], ['HULL', Object.values(state.parts).reduce((a,b)=>a+b,0)/6,100,'%',P.green], ['HDG', state.heading, 360, '°', P.bone], ['TIME', state.clock, 420, 'SEC', P.gold]];
+  gauges.forEach((g, i) => drawCockpitDial(ctx, 105 + i * 152, 584, g));
+  text(ctx, `CLIMB ${Math.round(-state.sink)} FT/S  ·  VEIN ${Math.round(state.integrity)}%`, 640, 626, 13, P.orange, 800, 'center');
   panel(ctx, 450, 665, 360, 38, '#aa714b');
   text(ctx, 'SEAL RUN / FINAL APPROACH', 630, 691, 20, P.gold, 900, 'center');
   text(ctx, `THROTTLE ${Math.round(state.throttle * 100)}%  ·  SEALANT ${state.sealant}  ·  COOLANT ${state.coolant}`, 640, 662, 15, P.bone, 700, 'center');
@@ -109,14 +110,14 @@ export function drawCockpitHud(ctx, state, effects) {
   effects.draw(ctx, state);
 }
 function drawCockpitDial(ctx, x, y, [label, value, max, unit, color]) {
-  ctx.fillStyle = '#22232b'; ctx.fillRect(x - 44, y - 48, 88, 112);
-  ctx.strokeStyle = '#987c5c'; ctx.strokeRect(x - 44, y - 48, 88, 112);
-  ctx.beginPath(); ctx.arc(x, y, 31, 0, Math.PI * 2); ctx.fillStyle = '#0e131a'; ctx.fill(); ctx.strokeStyle = '#dcac70'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#22232b'; ctx.fillRect(x - 56, y - 54, 112, 126);
+  ctx.strokeStyle = '#987c5c'; ctx.strokeRect(x - 56, y - 54, 112, 126);
+  ctx.beginPath(); ctx.arc(x, y, 36, 0, Math.PI * 2); ctx.fillStyle = '#0e131a'; ctx.fill(); ctx.strokeStyle = '#dcac70'; ctx.lineWidth = 2; ctx.stroke();
   const a = Math.PI * (0.8 + clamp(value / max, 0, 1) * 1.4);
-  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 23, y + Math.sin(a) * 23); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, Math.round(value), x, y + 7, 15, P.bone, 800, 'center');
-  text(ctx, label, x, y + 57, 10, color, 800, 'center');
-  text(ctx, unit, x, y - 34, 8, P.muted, 600, 'center');
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 27, y + Math.sin(a) * 27); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+  text(ctx, Math.round(value), x, y + 8, 18, P.bone, 800, 'center');
+  text(ctx, label, x, y + 64, 13, color, 800, 'center');
+  text(ctx, unit, x, y - 40, 10, P.muted, 700, 'center');
 }
 function drawWorldWindow(ctx, state) {
   const grad = ctx.createLinearGradient(0, 50, 0, 470); grad.addColorStop(0, '#593e48'); grad.addColorStop(1, '#ffab63');

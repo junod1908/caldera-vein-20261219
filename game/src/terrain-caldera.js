@@ -2,10 +2,161 @@ import { PALETTE as P, clamp } from './palette-poster.js';
 import { polygon, line, circle, text, seeded } from './draw-primitives.js';
 import { currentStage } from './campaign-state.js';
 
+/** Build deterministic geology once per seed. The renderer consumes the same vents, islands and
+ * crack paths every frame, so the caldera feels like a place rather than animated noise. */
+export function generateCalderaFeatures(seed) {
+  const rng = seeded(seed ^ 0x6c9e3779);
+  const islands = [];
+  const vents = [];
+  const cracks = [];
+  for (let i = 0; i < 14; i++) {
+    const theta = rng() * Math.PI * 2;
+    const radius = 150 + rng() * 500;
+    islands.push({
+      x: Math.cos(theta) * radius,
+      y: 0.32 + rng() * 0.6,
+      width: 22 + rng() * 80,
+      height: 8 + rng() * 28,
+      ridge: 0.3 + rng() * 0.6,
+      tone: i % 3
+    });
+  }
+  for (let i = 0; i < 6; i++) {
+    vents.push({
+      x: -470 + i * 185 + (rng() - 0.5) * 70,
+      y: 0.25 + rng() * 0.5,
+      radius: 10 + rng() * 16,
+      activity: 0.5 + rng() * 0.5
+    });
+  }
+  for (let i = 0; i < 12; i++) {
+    const points = [];
+    let x = -560 + rng() * 1120;
+    let y = 0.34 + rng() * 0.16;
+    for (let j = 0; j < 9; j++) {
+      points.push({ x, y });
+      x += (rng() - 0.5) * 120;
+      y += 0.035 + rng() * 0.06;
+    }
+    cracks.push({ points, width: 1.4 + rng() * 2.4, hot: 0.45 + rng() * 0.55 });
+  }
+  return { islands, vents, cracks, ashBands: Array.from({ length: 8 }, (_, i) => ({
+    y: 0.08 + i * 0.055 + rng() * 0.02,
+    alpha: 0.05 + rng() * 0.08,
+    drift: (rng() - 0.5) * 0.8
+  })) };
+}
+
+export function getCalderaFeatures(state) {
+  if (!state.calderaFeatures || state.calderaFeatures.seed !== state.seed) {
+    state.calderaFeatures = { seed: state.seed, ...generateCalderaFeatures(state.seed) };
+  }
+  return state.calderaFeatures;
+}
+
+export function terrainAt(state, worldX, worldZ) {
+  const features = getCalderaFeatures(state);
+  const normalizedDepth = clamp((worldZ - state.z) / 1800, 0, 1);
+  const island = features.islands.reduce((closest, candidate) => {
+    const dx = worldX - candidate.x;
+    const dz = normalizedDepth - candidate.y;
+    const distance = dx * dx * 0.002 + dz * dz;
+    return distance < closest.distance ? { candidate, distance } : closest;
+  }, { candidate: null, distance: Infinity });
+  const vent = features.vents.reduce((closest, candidate) => {
+    const distance = Math.abs(worldX - candidate.x) + Math.abs(normalizedDepth - candidate.y) * 800;
+    return distance < closest.distance ? { candidate, distance } : closest;
+  }, { candidate: null, distance: Infinity });
+  return {
+    depth: normalizedDepth,
+    basalt: island.distance < 0.08,
+    island: island.candidate,
+    vent: vent.distance < 80 ? vent.candidate : null,
+    glow: vent.candidate ? clamp(1 - vent.distance / 180, 0, 1) : 0
+  };
+}
+
+export function ashVisibility(state, time) {
+  const features = getCalderaFeatures(state);
+  const band = features.ashBands.reduce((sum, item, index) => {
+    const wave = Math.sin(time * item.drift + state.z * 0.001 + index) * 0.5 + 0.5;
+    return sum + item.alpha * wave;
+  }, 0);
+  const front = currentStage(state)?.kind === 'night' ? 0.42 : 0.18;
+  return clamp(band + front + (state.inAsh ? 0.22 : 0), 0, 0.85);
+}
+
+export function calderaDistanceToRim(state) {
+  const lateral = Math.abs(state.x);
+  const forward = Math.max(0, 2600 - state.z);
+  return Math.max(0, Math.min(2200, Math.hypot(lateral, forward)));
+}
+
+export function updateTerrainTelemetry(state, time) {
+  const look = terrainAt(state, state.x, state.z + 300);
+  state.terrainLookahead = look;
+  state.ashVisibility = ashVisibility(state, time);
+  state.rimDistance = calderaDistanceToRim(state);
+  state.terrainRisk = look.basalt ? 'ISLAND' : look.vent ? 'VENT' : 'OPEN';
+  return state.terrainRisk;
+}
+
+function projectIsland(island, horizon, time, index) {
+  const depth = clamp(island.y, 0, 1);
+  const perspective = 0.34 + depth * 0.98;
+  return {
+    x: 640 + island.x * perspective + Math.sin(time * 0.05 + index) * 3,
+    y: horizon + 82 + depth * depth * 410,
+    width: island.width * (0.4 + depth * 1.7),
+    height: island.height * (0.5 + depth * 1.8),
+    ridge: island.ridge
+  };
+}
+
+function drawFeatureIslands(ctx, features, horizon, time) {
+  features.islands.forEach((island, index) => {
+    const p = projectIsland(island, horizon, time, index);
+    const points = [[p.x - p.width, p.y + p.height * 0.4], [p.x - p.width * 0.5, p.y - p.height], [p.x + p.width * 0.2, p.y - p.height * (0.55 + p.ridge)], [p.x + p.width, p.y + p.height * 0.32], [p.x + p.width * 0.55, p.y + p.height], [p.x - p.width * 0.45, p.y + p.height * 0.85]];
+    polygon(ctx, points, index % 3 === 0 ? '#191b25' : '#25232b', '#5c4b49', 1.2);
+    line(ctx, p.x - p.width * 0.42, p.y - p.height * 0.36, p.x + p.width * 0.48, p.y - p.height * 0.12, '#b45b38', 1.5);
+  });
+}
+
+function drawFeatureCracks(ctx, features, horizon, time) {
+  features.cracks.forEach((crack, index) => {
+    ctx.beginPath();
+    crack.points.forEach((point, pointIndex) => {
+      const x = 640 + point.x * (0.4 + point.y);
+      const y = horizon + 70 + point.y * 490;
+      if (pointIndex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    const pulse = 0.55 + Math.sin(time * 1.3 + index) * 0.18;
+    ctx.strokeStyle = `rgba(255,${120 + index % 3 * 25},55,${pulse})`;
+    ctx.lineWidth = crack.width * (0.8 + pulse * 0.4);
+    ctx.stroke();
+  });
+}
+
+function drawFeatureVents(ctx, features, horizon, time) {
+  features.vents.forEach((vent, index) => {
+    const x = 640 + vent.x * 0.62;
+    const y = horizon + 40 + vent.y * 260;
+    circle(ctx, x, y, vent.radius * 1.7, '#211c26', '#9f4f3c', 1.4);
+    circle(ctx, x, y, vent.radius * 0.5, `rgba(255,150,62,${0.45 + vent.activity * 0.3})`);
+    if (index === 2) {
+      for (let plume = 0; plume < 6; plume++) {
+        circle(ctx, x + Math.sin(time * 0.4 + plume) * 12, y - 25 - plume * 15, 12 + plume * 3, `rgba(70,53,61,${0.34 - plume * 0.035})`);
+      }
+    }
+  });
+}
+
 /** Layered crater, projected basalt, lava veins and an ash shelf in one poster palette. */
-export function drawCaldera(ctx, state, time) {
+export function drawCaldera(ctx, state, time, options = {}) {
   const horizon = 258 + clamp(state.pitch * 90, -50, 50);
   const rng = seeded(state.seed + 44);
+  const features = getCalderaFeatures(state);
+  updateTerrainTelemetry(state, time);
   const night = currentStage(state)?.kind === 'night';
   const sky = ctx.createLinearGradient(0, 0, 0, 540);
   sky.addColorStop(0, night ? '#242435' : '#493748');
@@ -59,20 +210,25 @@ export function drawCaldera(ctx, state, time) {
   polygon(ctx, [[0, 140], [75, 213], [128, 174], [169, 285], [218, 256], [265, 341], [334, 376], [160, 430], [0, 500]], '#3e3039');
   polygon(ctx, [[1280, 117], [1216, 169], [1161, 127], [1122, 224], [1066, 211], [1019, 287], [974, 304], [919, 370], [1062, 480], [1280, 550]], '#24212b');
   polygon(ctx, [[1280, 177], [1219, 239], [1174, 207], [1125, 310], [1068, 285], [1023, 350], [1102, 410], [1280, 446]], '#48333d');
+  drawFeatureIslands(ctx, features, horizon, time);
+  drawFeatureCracks(ctx, features, horizon, time);
+  drawFeatureVents(ctx, features, horizon, time);
   for (let i = 0; i < 18; i++) {
     const side = i < 9 ? 1 : -1;
     const x = i < 9 ? i * 35 : 1280 - (i - 9) * 34;
     const y = 310 + rng() * 110;
     polygon(ctx, [[x, y], [x + side * 14, y - 55], [x + side * 28, y - 49], [x + side * 29, y + 35], [x + side * 11, y + 43]], '#25212b', '#69504c');
   }
-  // Rim shelf, runway 08 and a clearly marked threshold.
+  // Rim shelf frames the destination. Keep runway markings out of the cover composition.
   polygon(ctx, [[892, 328], [1015, 314], [1260, 487], [1148, 531], [1008, 426]], '#6c5654', '#af8870');
-  polygon(ctx, [[949, 333], [978, 330], [1210, 484], [1159, 499]], '#242631', '#c6a98b', 2);
-  for (let i = 0; i < 8; i++) {
-    const t = i / 8;
-    line(ctx, 967 + t * 212, 338 + t * 145, 971 + t * 215, 342 + t * 145, P.bone, 2 + t * 2);
+  if (!options.cover) {
+    polygon(ctx, [[949, 333], [978, 330], [1210, 484], [1159, 499]], '#242631', '#c6a98b', 2);
+    for (let i = 0; i < 8; i++) {
+      const t = i / 8;
+      line(ctx, 967 + t * 212, 338 + t * 145, 971 + t * 215, 342 + t * 145, P.bone, 2 + t * 2);
+    }
+    text(ctx, '08', 1149, 471, 18, P.bone, 800);
   }
-  text(ctx, '08', 1149, 471, 18, P.bone, 800);
   // Vent cones and a thick violet ash plume.
   polygon(ctx, [[293, 408], [367, 322], [414, 410]], '#332830', '#a54b35', 2);
   circle(ctx, 367, 328, 19, '#ffcb57');
@@ -81,7 +237,7 @@ export function drawCaldera(ctx, state, time) {
     circle(ctx, 367 + i * 14 + drift, 306 - i * 20, 20 + i * 5, `rgba(63,48,62,${0.65 - i * 0.035})`);
   }
   drawThermalSpiral(ctx, 470 + clamp((state.thermal.x - state.x) * 0.08, -60, 60), 440, time, state.inThermal);
-  if (state.screen === 'flight' || state.screen === 'title') drawTargetRing(ctx, state, horizon, time);
+  if (!options.cover && (state.screen === 'flight' || state.screen === 'title')) drawTargetRing(ctx, state, horizon, time);
   for (let i = 0; i < 45; i++) {
     const x = (rng() * 1280 + time * (4 + i % 5)) % 1280;
     const y = (rng() * 680 - time * (6 + i % 7) + 10000) % 680;

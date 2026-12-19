@@ -16,11 +16,12 @@ import { drawFlightHud, drawCockpitHud } from './hud-instruments.js';
 import { drawTitle } from './screens-title.js';
 import { drawHangar } from './hangar-turnaround.js';
 import { drawEnding } from './debrief-endings.js';
+import { drawCoverScene } from './cover-scene.js';
 import { createControls } from './controls.js';
 import { createAudioEngine } from './audio-engine.js';
 import { createFeedback } from './juice-particles.js';
 import { advanceStage, endCampaign, openDecision } from './flight-rules.js';
-import { radio } from './crew-radio.js';
+import { radio, radioCue } from './crew-radio.js';
 import { validate } from './validator.js';
 
 const canvas = document.querySelector('#game');
@@ -79,8 +80,8 @@ const controls = createControls(canvas, {
   drop: () => {
     const result = dropSealant(state);
     if (!result.blocked) {
-      if (result.hit) { effects.fire('large', '+6000 VEIN SEALED', 640, 318); audio.tone('seal', state.muted); radio(state, 'spotter', 'Thermal ring caught it. Vein pressure is falling.'); }
-      else { effects.fire('small', 'POD MISSED', 640, 354); audio.tone('impact', state.muted); }
+      if (result.hit) { effects.fire('large', '+6000 VEIN SEALED', 640, 318); audio.tone('seal', state.muted); radioCue(state, 'seal_hit', 'spotter'); }
+      else { effects.fire('small', 'POD MISSED', 640, 354); audio.tone('impact', state.muted); radioCue(state, 'seal_miss', 'spotter'); }
     }
   },
   coolant: () => { if (ventCoolant(state)) { effects.fire('small', 'COOLANT VENT', 640, 365); audio.tone('tick', state.muted); } },
@@ -124,14 +125,13 @@ function tick(dt) {
   state.time += dt;
   state.stageTime += dt;
   state.stats.flightSeconds += dt;
+  const wasThermal = state.inThermal;
   updateThermalColumns(state, dt);
+  if (state.inThermal !== wasThermal) radioCue(state, state.inThermal ? 'thermal_enter' : 'thermal_exit', 'spotter');
   updateFlightModel(state, controls.state, dt);
   updateFuelHeatDamage(state, dt);
-  const front = currentFront(state);
-  state.clock = Math.max(0, state.clock - dt);
-  state.pressure = Math.min(100, state.pressure + front.pressure * dt * 0.11);
-  if (state.pressure > 80) state.integrity = Math.max(0, state.integrity - dt * 0.22);
-  const outcome = updateEruptionClock(state, 0);
+  if (state.heat > 78 && state.heat - dt * 10 <= 78) radioCue(state, 'heat', 'mechanic');
+  const outcome = updateEruptionClock(state, dt);
   if (outcome) {
     endCampaign(state, 'lose', outcome);
     effects.fire('large', 'AIRFRAME LOST', 640, 330);
@@ -152,7 +152,8 @@ function drawOverlay() {
   else if (state.screen === 'hangar') drawHangar(ctx, state, clickTargets);
   else if (state.screen === 'ending') drawEnding(ctx, state, clickTargets);
   else {
-    if (state.view === 'cockpit') drawCockpitHud(ctx, state, effects);
+    if (state.shot === 'cover') drawCoverScene(ctx, state, effects);
+    else if (state.view === 'cockpit') drawCockpitHud(ctx, state, effects);
     else { drawChaseCamera(ctx, state, state.time, effects); drawFlightHud(ctx, state, effects); }
     if (paused) {
       ctx.fillStyle = '#11121bcf'; ctx.fillRect(0, 0, 1280, 720);

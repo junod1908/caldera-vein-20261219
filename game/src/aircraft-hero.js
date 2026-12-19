@@ -64,3 +64,46 @@ export function drawHeroAircraft(ctx, state, x = 648, y = 431, scale = 1, bank =
   }
   ctx.restore();
 }
+
+/** A rear three-quarter chase silhouette used by the cover shot. It keeps the wings high,
+ * engines visible and the ceramic belly readable against the lava, instead of flattening the
+ * aircraft into an icon. */
+export function drawChaseAircraft(ctx, state, x = 640, y = 458, scale = 1, bank = -0.08) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(bank * 0.38);
+  ctx.scale(scale, scale);
+  ctx.shadowColor = '#090b12aa';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 34;
+  polygon(ctx, [[-268, 56], [-224, 18], [-78, -8], [-36, 4], [0, -18], [36, 4], [78, -8], [224, 18], [268, 56], [112, 55], [55, 42], [-55, 42], [-112, 55]], '#111720', '#9d795d', 3);
+  ctx.shadowBlur = 0;
+  ctx.shadowOffsetY = 0;
+  // Dihedral wings catch the warm horizon light.
+  polygon(ctx, [[-254, 49], [-210, 21], [-63, 2], [-79, 23], [-210, 66]], '#fa7a31', '#111720', 3);
+  polygon(ctx, [[254, 49], [210, 21], [63, 2], [79, 23], [210, 66]], '#f27432', '#111720', 3);
+  polygon(ctx, [[-210, 66], [-79, 23], [-63, 2], [-78, 29], [-204, 59]], '#252a32');
+  polygon(ctx, [[210, 66], [79, 23], [63, 2], [78, 29], [204, 59]], '#252a32');
+  line(ctx, -205, 39, -82, 19, '#ffd092', 3);
+  line(ctx, 205, 39, 82, 19, '#ffc181', 3);
+  // Twin booms and nacelles.
+  for (const side of [-1, 1]) {
+    polygon(ctx, [[side * 75, -12], [side * 111, -2], [side * 126, 105], [side * 102, 128], [side * 78, 99]], '#202733', '#c18a62', 2);
+    polygon(ctx, [[side * 89, 26], [side * 115, 28], [side * 119, 96], [side * 98, 105]], '#525766');
+    circle(ctx, side * 102, 111, 24, '#0e121a', '#e2b16e', 3);
+    circle(ctx, side * 102, 111, 14, '#ff7338');
+    circle(ctx, side * 102, 111, 7 + Math.sin(state.time * 12) * 2, '#ffe79c');
+    ctx.globalAlpha = 0.25 + (Math.sin(state.time * 8 + side) + 1) * 0.08;
+    polygon(ctx, [[side * 89, 123], [side * 115, 123], [side * 128, 215], [side * 99, 215]], '#ff6d35');
+    ctx.globalAlpha = 1;
+  }
+  // Central rear fuselage, canopy glint and heat-shield belly.
+  polygon(ctx, [[-60, -24], [-39, -92], [0, -122], [39, -92], [60, -24], [44, 100], [0, 144], [-44, 100]], '#77716a', '#171b23', 4);
+  polygon(ctx, [[-36, -63], [-20, -103], [0, -118], [20, -103], [36, -63], [24, -21], [-24, -21]], '#152331', '#9ed0cf', 2);
+  polygon(ctx, [[-27, 32], [27, 32], [36, 110], [0, 146], [-36, 110]], '#e96e36', '#f4c37d', 2);
+  polygon(ctx, [[-18, 78], [18, 78], [25, 119], [0, 139], [-25, 119]], '#e5c096');
+  line(ctx, -25, 54, 25, 54, '#252934', 4);
+  line(ctx, -19, 72, 19, 72, '#252934', 3);
+  text(ctx, 'CV-09', 0, 17, 16, '#ffe0a6', 900, 'center');
+  ctx.restore();
+}

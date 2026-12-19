@@ -17,6 +17,10 @@ export function createCampaign(seed = 1) {
     target: { x: 0, z: 1100, altitude: 900 }, thermal: { x: -100, z: 650, radius: 230 },
     decision: null, decisionShown: false, stageHits: 0, thermalHold: 0,
     inThermal: false, inAsh: false, stall: false, radio: null,
+    calderaFeatures: null, thermalBand: 'CLEAR', thermalDistance: 0, thermalRadius: 230,
+    thermalLift: 0, thermalHeat: 0, pressurePhase: 'CALM', pressureProgress: 0,
+    pressureForecast: 10, flightDensity: 1, liftReadout: 0, dragReadout: 0,
+    damageEffects: null, airframe: 100, lastDamage: null, lastCoolant: -10,
     outcome: null, reason: '', shot: '', staged: false, muted: false,
     reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
     reducedFlash: true, shakeStrength: 0.6, lastDrop: -10

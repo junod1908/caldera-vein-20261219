@@ -1,5 +1,6 @@
 import { clamp, lerp } from './palette-poster.js';
 import { updateThrottleAndStall } from './throttle-and-stall.js';
+import { evacueeFlightModifiers } from './evacuee-lift.js';
 
 const AIR_DENSITY = [1.0, 0.92, 0.83, 0.72, 0.62, 0.54, 0.47, 0.4];
 
@@ -28,8 +29,9 @@ export function dragCurve(speed, bank, gear, ash, heat, refit = {}) {
 }
 
 export function stallMargin(state, controls) {
+  const crew = evacueeFlightModifiers(state);
   const pitchDemand = Math.abs(controls.pitch) + Math.abs(state.bank) * 0.42;
-  const speedMargin = (state.speed - 74) / 110;
+  const speedMargin = (state.speed - 74 - crew.stallSpeed) / 110;
   const damageMargin = Math.min(state.parts.leftWing, state.parts.rightWing) / 100;
   return speedMargin + damageMargin * 0.35 - pitchDemand * 0.52;
 }
@@ -65,11 +67,13 @@ export function trimForApproach(state) {
 
 export function flightTelemetry(state, controls) {
   const modifiers = refitFlightModifiers(state);
+  const crew = evacueeFlightModifiers(state);
   return {
     density: densityAtAltitude(state.altitude),
     lift: liftCurve(state.speed, state.pitch, densityAtAltitude(state.altitude), wingHealth(state)),
     drag: dragCurve(state.speed, state.bank, state.gear, state.inAsh, state.heat, modifiers),
     margin: stallMargin(state, controls) + modifiers.stallBuffer,
+    crew,
     sensitivity: controlSensitivity(state),
     approach: trimForApproach(state)
   };
@@ -82,13 +86,15 @@ function wingHealth(state) {
 }
 
 function applyLiftAndSink(state, controls, dt, modifiers) {
+  const crew = evacueeFlightModifiers(state);
   const density = densityAtAltitude(state.altitude);
   const angle = state.pitch + controls.pitch * 0.24;
   const lift = liftCurve(state.speed, angle, density, wingHealth(state));
-  const targetLift = 18 + lift * 76 + modifiers.shieldLift * 40;
+  const targetLift = 18 + lift * 76 + modifiers.shieldLift * 40 - crew.climbPenalty;
   const gravity = 38 + state.speed * 0.04;
   const stallLoss = state.stall ? 96 : 0;
-  state.sink = lerp(state.sink, gravity - targetLift + stallLoss, Math.min(1, dt * 3.2));
+  const commandedClimb = -controls.pitch * state.speed * 0.19;
+  state.sink = lerp(state.sink, gravity - targetLift - commandedClimb + stallLoss, Math.min(1, dt * 3.2));
   if (state.inThermal) state.sink -= state.thermalLift * (0.8 + density * 0.2);
   if (state.inAsh) state.sink += Math.sin(state.time * 7) * 15;
   state.altitude = clamp(state.altitude - state.sink * dt, -20, 8000);
@@ -115,12 +121,13 @@ function advancePosition(state, dt) {
 export function updateFlightModel(state, controls, dt) {
   const modifiers = refitFlightModifiers(state);
   updateThrottleAndStall(state, controls, dt, modifiers);
+  const crew = evacueeFlightModifiers(state);
   applyTurnDynamics(state, controls, dt, modifiers);
   const margin = stallMargin(state, controls) + modifiers.stallBuffer;
   state.stall = margin < 0;
   applyLiftAndSink(state, controls, dt, modifiers);
   const drag = dragCurve(state.speed, state.bank, state.gear, state.inAsh, state.heat, modifiers);
-  state.speed = clamp(state.speed - drag * state.speed * dt * 0.18, 30, 280);
+  state.speed = clamp(state.speed - drag * state.speed * dt * 0.18 - crew.count * 0.006, 30, 280);
   advancePosition(state, dt);
   state.flightDensity = densityAtAltitude(state.altitude);
   state.liftReadout = liftCurve(state.speed, state.pitch, state.flightDensity, wingHealth(state));

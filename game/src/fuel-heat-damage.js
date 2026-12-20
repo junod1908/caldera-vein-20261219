@@ -1,4 +1,5 @@
 import { clamp } from './palette-poster.js';
+import { evacueeFlightModifiers } from './evacuee-lift.js';
 
 export const DAMAGE_PARTS = ['leftWing', 'rightWing', 'engine', 'tail', 'heatShield', 'sealantTank'];
 
@@ -92,10 +93,11 @@ export function partStatus(state, part) {
 }
 
 function burnRate(state, effects) {
+  const crew = evacueeFlightModifiers(state);
   const throttleBurn = 0.045 + state.throttle * 0.25;
   const pitchBurn = Math.max(0, state.pitch) * 0.07;
   const damageTax = (1 - effects.thrustScale) * 0.08;
-  return throttleBurn + pitchBurn + damageTax;
+  return throttleBurn + pitchBurn + damageTax + crew.fuelBurn;
 }
 
 function applyHeatStress(state, dt, effects) {

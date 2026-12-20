@@ -1,9 +1,10 @@
 import { PALETTE as P, clamp } from './palette-poster.js';
-import { text, panel, bar } from './draw-primitives.js';
+import { text, panel, bar, line } from './draw-primitives.js';
 import { drawInstrumentStrip, drawArtificialHorizon } from './cockpit-gauges.js';
 import { currentStage, currentFront } from './campaign-state.js';
 import { DAMAGE_PARTS } from './fuel-heat-damage.js';
 import { drawMiniMap } from './minimap-caldera.js';
+import { runwayApproach } from './rim-runway-landing.js';
 export function drawFlightHud(ctx, state, effects) {
   const stage = currentStage(state);
   panel(ctx, 26, 23, 310, 126, P.orange);
@@ -25,9 +26,16 @@ export function drawFlightHud(ctx, state, effects) {
   drawInstrumentStrip(ctx, state, false);
   drawDamageParts(ctx, state);
   drawWarnings(ctx, state);
+  drawCrewApproach(ctx, state);
   drawDecision(ctx, state);
   drawRadio(ctx, state);
   effects.draw(ctx, state);
+}
+function drawCrewApproach(ctx, state) {
+  const approach = runwayApproach(state);
+  panel(ctx, 28, 270, 310, 70, state.evacueeLift?.payload ? P.gold : P.steel);
+  text(ctx, `CREW ${state.evacueeLift?.payload || 0} / 12  ·  LIFTED ${state.stats.evacueesLifted || 0}`, 44, 296, 15, P.gold, 900);
+  text(ctx, `RWY 09  ${approach.distance} M  ·  HDG ${approach.heading}°  ·  ${state.landingGrade || state.lastLandingGrade || 'APPROACH'}`, 44, 324, 13, P.bone, 800);
 }
 function drawChecklist(ctx, state) {
   panel(ctx, 1001, 283, 252, 143, '#92806a');
@@ -97,12 +105,12 @@ export function drawCockpitHud(ctx, state, effects) {
   ctx.fillStyle = '#161820'; ctx.fillRect(0, 463, 1280, 257);
   ctx.fillStyle = '#34323a'; ctx.fillRect(0, 458, 1280, 15);
   drawArtificialHorizon(ctx, 505, 484, 102, 67, state.pitch, state.bank);
-  const gauges = [['RPM', state.throttle * 100, 100, '%', P.gold], ['ALT', state.altitude, 6000, 'FT', P.green], ['SPD', state.speed, 240, 'KT', P.green], ['HEAT', state.heat, 120, '°C', P.lava], ['FUEL', state.fuel, 100, '%', P.gold], ['HULL', Object.values(state.parts).reduce((a,b)=>a+b,0)/6,100,'%',P.green], ['HDG', state.heading, 360, '°', P.bone], ['TIME', state.clock, 420, 'SEC', P.gold]];
-  gauges.forEach((g, i) => drawCockpitDial(ctx, 105 + i * 152, 584, g));
+  const gauges = [['RPM', state.throttle * 100, 100, '%', P.gold], ['ALT', state.altitude, 6000, 'FT', P.green], ['SPD', state.speed, 240, 'KT', P.green], ['FUEL', state.fuel, 100, '%', P.gold], ['HEAT', state.heat, 120, '°C', P.lava], ['HDG', state.heading, 360, '°', P.bone]];
+  gauges.forEach((g, i) => drawCockpitDial(ctx, 170 + i * 188, 604, g));
   text(ctx, `CLIMB ${Math.round(-state.sink)} FT/S  ·  VEIN ${Math.round(state.integrity)}%`, 640, 626, 13, P.orange, 800, 'center');
-  panel(ctx, 450, 665, 360, 38, '#aa714b');
-  text(ctx, 'SEAL RUN / FINAL APPROACH', 630, 691, 20, P.gold, 900, 'center');
-  text(ctx, `THROTTLE ${Math.round(state.throttle * 100)}%  ·  SEALANT ${state.sealant}  ·  COOLANT ${state.coolant}`, 640, 662, 15, P.bone, 700, 'center');
+  panel(ctx, 438, 666, 404, 37, '#aa714b');
+  text(ctx, `RWY 09  ·  CREW ${state.evacueeLift?.payload || 0}/12  ·  GEAR ${state.gear ? 'DOWN' : 'UP'}`, 640, 692, 17, P.gold, 900, 'center');
+  text(ctx, `THROTTLE ${Math.round(state.throttle * 100)}%  ·  SEALANT ${state.sealant}  ·  COOLANT ${state.coolant}`, 640, 648, 14, P.bone, 700, 'center');
   if (state.heat > 67) { panel(ctx, 86, 75, 240, 36, P.lava); text(ctx, 'HEAT SHIELD / HOT', 99, 100, 17, P.lava, 900); }
   text(ctx, `${Math.round(state.altitude)} FT`, 1110, 91, 22, P.green, 900);
   text(ctx, `${Math.round(state.speed)} KT`, 1110, 120, 22, P.gold, 900);
@@ -123,14 +131,21 @@ function drawWorldWindow(ctx, state) {
   const grad = ctx.createLinearGradient(0, 50, 0, 470); grad.addColorStop(0, '#593e48'); grad.addColorStop(1, '#ffab63');
   ctx.fillStyle = grad; ctx.fillRect(78, 48, 1124, 414);
   ctx.fillStyle = '#29242f'; ctx.beginPath(); ctx.moveTo(78, 290); ctx.lineTo(250, 210); ctx.lineTo(418, 295); ctx.lineTo(535, 235); ctx.lineTo(650, 306); ctx.lineTo(860, 220); ctx.lineTo(1202, 315); ctx.lineTo(1202, 462); ctx.lineTo(78, 462); ctx.fill();
-  ctx.fillStyle = '#dc4b2b'; ctx.fillRect(78, 335, 1124, 127);
-  for (let i = 0; i < 32; i++) {
+  const lava = ctx.createLinearGradient(0, 310, 0, 462); lava.addColorStop(0, '#bd4330'); lava.addColorStop(1, '#f08038');
+  ctx.fillStyle = lava; ctx.fillRect(78, 335, 1124, 127);
+  for (let i = 0; i < 24; i++) {
     const x = 95 + ((i * 193 + state.z / 8) % 1080);
     const y = 350 + (i * 29) % 110;
     ctx.fillStyle = i % 2 ? '#ffb444' : '#53333a'; ctx.fillRect(x, y, 15 + i % 34, 2 + i % 3);
   }
-  const x = 650 + Math.sin(state.time) * 35, y = 284;
-  ctx.strokeStyle = '#ffcf62'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(x, y, 68, 37, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#4c4e53'; ctx.beginPath(); ctx.moveTo(552, 345); ctx.lineTo(728, 345); ctx.lineTo(860, 458); ctx.lineTo(420, 458); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#252b34'; ctx.beginPath(); ctx.moveTo(562, 349); ctx.lineTo(718, 349); ctx.lineTo(837, 454); ctx.lineTo(443, 454); ctx.closePath(); ctx.fill();
+  ctx.setLineDash([8, 9]); line(ctx, 640, 352, 640, 454, '#fff0cf', 3); ctx.setLineDash([]);
+  line(ctx, 565, 354, 715, 354, '#fff0cf', 4);
+  text(ctx, '09', 640, 443, 31, '#fff0cf', 900, 'center');
+  const x = 640 + Math.sin(state.reducedMotion ? 0 : state.time) * 24, y = 306;
+  ctx.shadowColor = '#ffcf62'; ctx.shadowBlur = state.reducedMotion ? 0 : 15;
+  ctx.strokeStyle = '#ffcf62'; ctx.lineWidth = 7; ctx.beginPath(); ctx.ellipse(x, y, 58, 31, 0, 0, Math.PI * 2); ctx.stroke(); ctx.shadowBlur = 0;
   for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.moveTo(566 + i * 49, 345); ctx.bezierCurveTo(530 + i * 58, 279, 650, 248, 600 + i * 25, 160); ctx.strokeStyle = '#ffca6266'; ctx.lineWidth = 3; ctx.stroke(); }
   text(ctx, 'THERMAL', 648, 170, 13, P.gold, 800, 'center');
   // Window frames.

@@ -98,8 +98,13 @@ export function drawChaseAircraft(ctx, state, x = 640, y = 458, scale = 1, bank 
     ctx.globalAlpha = 1;
   }
   // Central rear fuselage, canopy glint and heat-shield belly.
-  polygon(ctx, [[-60, -24], [-39, -92], [0, -122], [39, -92], [60, -24], [44, 100], [0, 144], [-44, 100]], '#77716a', '#171b23', 4);
-  polygon(ctx, [[-36, -63], [-20, -103], [0, -118], [20, -103], [36, -63], [24, -21], [-24, -21]], '#152331', '#9ed0cf', 2);
+  const fuselage = ctx.createLinearGradient(-60, -20, 66, 80);
+  fuselage.addColorStop(0, '#4c535c'); fuselage.addColorStop(0.34, '#bec0b5'); fuselage.addColorStop(0.62, '#656b70'); fuselage.addColorStop(1, '#343944');
+  polygon(ctx, [[-60, -24], [-39, -92], [0, -122], [39, -92], [60, -24], [44, 100], [0, 144], [-44, 100]], fuselage, '#171b23', 4);
+  const canopy = ctx.createLinearGradient(-30, -105, 30, -20);
+  canopy.addColorStop(0, '#8ee1e6'); canopy.addColorStop(0.22, '#315466'); canopy.addColorStop(1, '#101b29');
+  polygon(ctx, [[-36, -63], [-20, -103], [0, -118], [20, -103], [36, -63], [24, -21], [-24, -21]], canopy, '#d4f6e7', 2);
+  line(ctx, -15, -94, 9, -110, '#e7ffff', 4);
   polygon(ctx, [[-27, 32], [27, 32], [36, 110], [0, 146], [-36, 110]], '#e96e36', '#f4c37d', 2);
   polygon(ctx, [[-18, 78], [18, 78], [25, 119], [0, 139], [-25, 119]], '#e5c096');
   line(ctx, -25, 54, 25, 54, '#252934', 4);

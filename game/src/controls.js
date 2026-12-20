@@ -11,11 +11,12 @@ export function createControls(canvas, actions) {
   window.addEventListener('keydown', event => {
     const code = event.code;
     if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(code)) event.preventDefault();
-    if (event.repeat && ['KeyC','KeyF','KeyG','KeyP','KeyM','KeyR','Digit1','Digit2','Enter','Space'].includes(code)) return;
+    if (event.repeat && ['KeyC','KeyF','KeyG','KeyP','KeyM','KeyR','KeyX','Digit1','Digit2','Enter','Space'].includes(code)) return;
     keys.add(code); update();
     if (code === 'Space') actions.drop();
     if (code === 'KeyF') actions.coolant();
     if (code === 'KeyG') actions.gear();
+    if (code === 'KeyX') actions.lift();
     if (code === 'KeyC') actions.cockpit();
     if (code === 'KeyP' || code === 'Escape') actions.pause();
     if (code === 'KeyM') actions.mute();

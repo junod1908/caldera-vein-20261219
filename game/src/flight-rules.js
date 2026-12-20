@@ -6,8 +6,9 @@ export function advanceStage(state, effects, audio) {
   if (['seal', 'line'].includes(stage.kind) && state.stageHits < stage.required) return false;
   if (stage.kind === 'thermal' && state.thermalHold < 5) return false;
   if (['landing', 'crosswind'].includes(stage.kind)) {
-    if (!state.gear || state.speed > 110 || state.altitude > 90 || Math.abs(state.heading - 84) > 24) return false;
-    state.stats.landings++;
+    const gradedLanding = ['SMOOTH', 'FIRM', 'HARD'].includes(state.landingGrade);
+    if (!gradedLanding && (!state.gear || state.speed > 110 || state.altitude > 90 || Math.abs(state.heading - 84) > 24)) return false;
+    if (!state.landingGrade) state.stats.landings++;
   }
   if (stage.kind === 'rescue') {
     if (!state.gear || state.speed > 130 || state.altitude > 650) return false;

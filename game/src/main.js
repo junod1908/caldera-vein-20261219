@@ -23,6 +23,8 @@ import { createFeedback } from './juice-particles.js';
 import { advanceStage, endCampaign, openDecision } from './flight-rules.js';
 import { radio, radioCue } from './crew-radio.js';
 import { validate } from './validator.js';
+import { attemptEvacueeLift, updateEvacueeLift } from './evacuee-lift.js';
+import { tryRunwayLanding } from './rim-runway-landing.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -86,6 +88,11 @@ const controls = createControls(canvas, {
   },
   coolant: () => { if (ventCoolant(state)) { effects.fire('small', 'COOLANT VENT', 640, 365); audio.tone('tick', state.muted); } },
   gear: () => { state.gear = !state.gear; audio.tone('tick', state.muted); },
+  lift: () => {
+    const result = attemptEvacueeLift(state);
+    if (result.ok) { effects.fire('medium', `CREW LIFTED  ${result.count}/12`, 640, 385); audio.tone('seal', state.muted); radio(state, 'dispatcher', `${result.name} aboard. Extra weight is changing the approach.`); }
+    else { effects.fire('small', result.reason, 640, 385); audio.tone('tick', state.muted); }
+  },
   cockpit: () => { state.view = state.view === 'chase' ? 'cockpit' : 'chase'; },
   pause: () => { if (state.screen === 'flight') paused = !paused; },
   mute: () => { state.muted = !state.muted; },
@@ -129,6 +136,7 @@ function tick(dt) {
   updateThermalColumns(state, dt);
   if (state.inThermal !== wasThermal) radioCue(state, state.inThermal ? 'thermal_enter' : 'thermal_exit', 'spotter');
   updateFlightModel(state, controls.state, dt);
+  updateEvacueeLift(state, dt);
   updateFuelHeatDamage(state, dt);
   if (state.heat > 78 && state.heat - dt * 10 <= 78) radioCue(state, 'heat', 'mechanic');
   const outcome = updateEruptionClock(state, dt);
@@ -137,6 +145,21 @@ function tick(dt) {
     effects.fire('large', 'AIRFRAME LOST', 640, 330);
     audio.tone('alarm', state.muted);
     return;
+  }
+  const landing = tryRunwayLanding(state);
+  if (landing) {
+    if (landing.grade === 'CRASH') {
+      effects.fire('large', 'RUNWAY 09 / CRASH', 640, 350);
+      audio.tone('impact', state.muted);
+      endCampaign(state, 'lose', 'RUNWAY 09 / HARD IMPACT');
+    } else {
+      effects.fire('medium', `RWY 09  ${landing.grade}`, 640, 350);
+      audio.tone('seal', state.muted);
+      radioCue(state, 'landing', 'dispatcher');
+      if (['landing', 'crosswind'].includes(currentStage(state).kind)) advanceStage(state, effects, audio);
+      state.landingGrade = '';
+      state.runway = { x: 0, z: state.z + 2200, heading: 84 };
+    }
   }
   openDecision(state);
   const stage = currentStage(state);
@@ -187,6 +210,7 @@ if (shot) {
   state.shot = shot;
   state.screen = shot === 'hangar' ? 'hangar' : shot === 'debrief' ? 'ending' : 'flight';
   state.sortie = shot === 'cover' ? 24 : 24;
+  state.activeFront = 5;
   state.stageIndex = shot === 'cover' ? 1 : 1;
   state.seed = seed;
   state.score = shot === 'cover' ? 186400 : 213800;
@@ -210,9 +234,18 @@ if (shot) {
   state.owned = REFITS.slice(0, 14).map(r => r.id);
   state.stats.landings = 19; state.stats.thermalSeconds = 412; state.stats.fuelUsed = 386;
   state.stats.decisions = 11; state.stats.refits = 14; state.stats.rescues = 6;
-  state.decision = shot === 'cover' ? 0 : null;
+  state.decision = shot === 'cover' ? 11 : null;
   state.decisionShown = true;
   state.sealant = 3; state.coolant = 1;
+  state.stats.evacueesLifted = shot === 'debrief' ? 12 : 9;
+  state.stats.evacueesDelivered = shot === 'debrief' ? 12 : 0;
+  state.evacueeLift.lifted = Array.from({ length: state.stats.evacueesLifted }, (_, i) => i + 1);
+  state.evacueeLift.payload = shot === 'debrief' ? 0 : 9;
+  state.evacueeLift.delivered = state.stats.evacueesDelivered;
+  state.evacuees.forEach((site, i) => { site.status = i < state.stats.evacueesDelivered ? 'delivered' : i < state.stats.evacueesLifted ? 'lifted' : 'waiting'; });
+  state.runway = { x: 0, z: state.z + 320, heading: 84 };
+  state.landingGrade = shot === 'debrief' ? 'SMOOTH' : '';
+  state.lastLandingScore = 3200;
   if (shot === 'hangar') state.screen = 'hangar';
   if (shot === 'debrief') { state.screen = 'ending'; state.outcome = 'win'; state.reason = 'VEIN SEALED'; }
   if (shot === 'cockpit') { state.screen = 'flight'; state.view = 'cockpit'; state.altitude = 1080; state.speed = 132; }

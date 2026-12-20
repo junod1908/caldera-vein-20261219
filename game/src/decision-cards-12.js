@@ -1,3 +1,4 @@
+import { commitCrewRisk } from './evacuee-lift.js';
 const choice = (label, effect) => ({ label, effect });
 export const DECISIONS = [
   { name: 'THE PRICE OF ALTITUDE', options: [choice('RIDE THERMAL  +0 FUEL / +18% DAMAGE', { damage: 18, altitude: 500, heat: 18 }), choice('COLD CLIMB  −22 FUEL / +500 FT', { fuel: -22, altitude: 500 })] },
@@ -11,13 +12,15 @@ export const DECISIONS = [
   { name: 'SEALANT LEAK', options: [choice('ISOLATE  −2 PODS / +10% HULL', { sealant: -2, damage: -10 }), choice('PRESSURISE  −12 FUEL / +1 POD', { fuel: -12, sealant: 1 })] },
   { name: 'GHOST BEACON', options: [choice('FOLLOW  −15 SEC / +800 SCORE', { clock: -15, score: 800 }), choice('CLIMB  −12 FUEL / +400 FT', { fuel: -12, altitude: 400 })] },
   { name: 'A VERY HOT ENGINE', options: [choice('COOL DIVE  −350 FT / −25 HEAT', { altitude: -350, heat: -25 }), choice('HOLD LINE  +12% DAMAGE / +20 SEC', { damage: 12, clock: 20 })] },
-  { name: 'ONE FINAL CHANCE', options: [choice('SPEND FUEL  −25 FUEL / +40 SEC', { fuel: -25, clock: 40 }), choice('SPEND HULL  +20% DAMAGE / +40 SEC', { damage: 20, clock: 40 })] }
+  { name: 'SEAL OR LIFT / RIM CREW', options: [choice('SEAL NOW  +6000 SCORE / 3 CREW AT RISK', { score: 6000, crewRisk: 3 }), choice('LIFT CREW FIRST  −18 FUEL / −55 SEC', { fuel: -18, clock: -55, liftPriority: 1 })] }
 ];
 export function chooseDecision(state, index) {
   if (state.decision === null) return false;
   const selected = DECISIONS[state.decision].options[index];
   if (!selected) return false;
   for (const [key, value] of Object.entries(selected.effect)) {
+    if (key === 'crewRisk') { commitCrewRisk(state, value); continue; }
+    if (key === 'liftPriority') { state.evacueeLift.priority = true; state.evacueePriority = true; continue; }
     if (key === 'damage') {
       for (const part of Object.keys(state.parts)) state.parts[part] = Math.max(0, Math.min(100, state.parts[part] - value));
     } else state[key] += value;

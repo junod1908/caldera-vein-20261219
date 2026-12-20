@@ -25,6 +25,7 @@ import { radio, radioCue } from './crew-radio.js';
 import { validate } from './validator.js';
 import { attemptEvacueeLift, updateEvacueeLift } from './evacuee-lift.js';
 import { tryRunwayLanding } from './rim-runway-landing.js';
+import { SEASON_ENTRIES } from './flight-recorder.js';
 
 const canvas = document.querySelector('#game');
 const ctx = canvas.getContext('2d');
@@ -232,6 +233,7 @@ if (shot) {
   state.sealedFronts = shot === 'debrief' ? [0,1,2,3,4,5] : [0,1,2,3,4];
   state.feats = FEATS.slice(0, shot === 'debrief' ? 37 : 31).map(f => f.id);
   state.owned = REFITS.slice(0, 14).map(r => r.id);
+  state.recorder.entries = SEASON_ENTRIES.slice(0, shot === 'debrief' ? 24 : 23).map(e => ({ ...e, score: 0 }));
   state.stats.landings = 19; state.stats.thermalSeconds = 412; state.stats.fuelUsed = 386;
   state.stats.decisions = 11; state.stats.refits = 14; state.stats.rescues = 6;
   state.decision = shot === 'cover' ? 11 : null;
@@ -255,7 +257,7 @@ if (shot) {
 window.__caldera = {
   validate,
   state: () => state,
-  data: { SORTIES, STAGES, VENT_FRONTS, REFITS, FEATS, DECISIONS, DAMAGE_PARTS },
+  data: { SORTIES, STAGES, VENT_FRONTS, REFITS, FEATS, DECISIONS, DAMAGE_PARTS, SEASON_ENTRIES },
   startSortie: number => startSortie(state, number),
   startNext: () => start(),
   dropSealant: () => dropSealant(state),

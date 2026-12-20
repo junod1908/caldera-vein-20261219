@@ -2,6 +2,7 @@ import { PALETTE as P } from './palette-poster.js';
 import { text, panel } from './draw-primitives.js';
 import { drawHeroAircraft } from './aircraft-hero.js';
 import { FEATS } from './feats-44.js';
+import { seasonSummary } from './flight-recorder.js';
 
 export function drawEnding(ctx, state, clickTargets) {
   const win = state.outcome === 'win';
@@ -26,7 +27,7 @@ export function drawEnding(ctx, state, clickTargets) {
     text(ctx, label, x, y, 14, '#786354', 800);
     text(ctx, value, x, y + 38, 27, i === 1 ? '#56805b' : '#493a36', 900);
   });
-  text(ctx, win ? 'AIRFRAME RECOVERED / CREW HOME' : `LOSS CAUSE  ·  ${state.reason}`, 116, 558, 13, '#79685b', 800);
+  text(ctx, win ? seasonSummary(state) + ' · CREW HOME' : `LOSS CAUSE  ·  ${state.reason}`, 116, 558, 14, '#79685b', 800);
   panel(ctx, 454, 612, 372, 60, P.orange);
   text(ctx, 'R / ENTER  ·  RUN IT AGAIN', 640, 651, 20, P.bone, 900, 'center');
   clickTargets.push({ x: 454, y: 612, w: 372, h: 60, action: () => window.__caldera.restartCampaign() });

@@ -2,6 +2,7 @@ import { PALETTE as P } from './palette-poster.js';
 import { text, panel, line, circle } from './draw-primitives.js';
 import { drawCaldera } from './terrain-caldera.js';
 import { drawChaseAircraft } from './aircraft-hero.js';
+import { recorderLines } from './flight-recorder.js';
 
 function glowPanel(ctx, x, y, w, h, accent = P.gold, alpha = 0.9) {
   ctx.fillStyle = `rgba(17,18,27,${alpha})`;
@@ -13,12 +14,12 @@ function glowPanel(ctx, x, y, w, h, accent = P.gold, alpha = 0.9) {
 
 function drawDecisionCard(ctx, state) {
   glowPanel(ctx, 365, 82, 550, 112, P.gold, 0.93);
-  text(ctx, 'RIM CREW / SORTIE CHOICE', 390, 108, 15, P.gold, 900);
-  text(ctx, 'SEAL NOW', 390, 141, 22, P.bone, 900);
-  text(ctx, '+6,000 SCORE / 3 CREW AT RISK', 390, 169, 14, P.lava, 800);
+  text(ctx, 'FLIGHT DECISION', 390, 111, 16, P.gold, 900);
+  text(ctx, 'RIDE THERMAL', 390, 145, 23, P.bone, 900);
+  text(ctx, '+0 FUEL  /  +18% DAMAGE', 390, 171, 16, P.lava, 800);
   line(ctx, 650, 124, 650, 177, '#79644f', 1);
-  text(ctx, 'LIFT CREW FIRST', 690, 141, 21, P.bone, 900);
-  text(ctx, '−18 FUEL / −55 SEC', 690, 169, 15, P.green, 800);
+  text(ctx, 'COLD CLIMB', 690, 145, 23, P.bone, 900);
+  text(ctx, '-22 FUEL  /  +500 FT', 690, 171, 16, P.green, 800);
   text(ctx, '1 / 2 TO COMMIT', 640, 186, 11, P.muted, 800, 'center');
 }
 
@@ -39,14 +40,72 @@ function drawTopStrip(ctx, state) {
   text(ctx, 'CINDER CROWN  /  FRONT 06', 1225, 53, 13, P.muted, 800, 'right');
 }
 
+// The v2 sortie-checklist panel, swapped in place for the flight recorder:
+// same footprint, the ticked seals stay, the season log lines join them.
+function drawRecorderPanel(ctx, state) {
+  glowPanel(ctx, 1010, 512, 242, 160, P.gold, 0.9);
+  text(ctx, 'FLIGHT RECORDER', 1028, 538, 16, P.gold, 900);
+  text(ctx, 'SEASON LOG', 1028, 558, 12, P.muted, 900);
+  for (let i = 0; i < 6; i++) {
+    const x = 1029 + (i % 3) * 73;
+    const y = 568 + Math.floor(i / 3) * 24;
+    ctx.strokeStyle = i < 5 ? P.green : '#796d68';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x, y, 14, 14);
+    if (i < 5) {
+      ctx.beginPath(); ctx.moveTo(x + 2, y + 7); ctx.lineTo(x + 6, y + 12); ctx.lineTo(x + 13, y + 2); ctx.stroke();
+    }
+    text(ctx, `SEAL ${i + 1}`, x + 20, y + 12, 11, i < 5 ? P.bone : P.muted, 800);
+  }
+  recorderLines(state).forEach((logLine, i) => {
+    text(ctx, logLine, 1028, 632 + i * 17, 13, i === 0 ? P.green : P.bone, 800);
+  });
+}
+
+const PART_LABELS = {
+  leftWing: 'L WING', rightWing: 'R WING', engine: 'ENGINE',
+  tail: 'TAIL', heatShield: 'SHIELD', sealantTank: 'TANK'
+};
+
+function partColor(value) {
+  return value >= 85 ? P.green : value >= 75 ? P.gold : P.lava;
+}
+
+// The v2 HULL gauge box, swapped in place for the 6-part damage diagram:
+// six colour zones on one silhouette, only the two worst parts labelled
+// in large type so it still reads when the sheet shrinks.
+function drawDamageDiagram(ctx, state, x, y) {
+  const parts = state.parts;
+  text(ctx, '6-PART DAMAGE', x + 15, y + 24, 13, P.muted, 900);
+  const cx = x + 62, cy = y + 56;
+  const zone = (points, part) => {
+    ctx.fillStyle = partColor(parts[part]);
+    ctx.beginPath();
+    points.forEach(([px, py], i) => i === 0 ? ctx.moveTo(cx + px * 1.18, cy + py * 1.18) : ctx.lineTo(cx + px * 1.18, cy + py * 1.18));
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#14161f'; ctx.lineWidth = 2; ctx.stroke();
+  };
+  zone([[-10, -6], [-52, 10], [-52, 20], [-10, 12]], 'leftWing');
+  zone([[10, -6], [52, 10], [52, 20], [10, 12]], 'rightWing');
+  zone([[-8, 16], [8, 16], [14, 30], [-14, 30]], 'tail');
+  zone([[-9, -24], [9, -24], [10, 16], [-10, 16]], 'heatShield');
+  circle(ctx, cx, cy - 2, 9, partColor(parts.engine), '#14161f', 2);
+  circle(ctx, cx, cy + 12, 6, partColor(parts.sealantTank), '#14161f', 2);
+  const worst = Object.keys(PART_LABELS)
+    .sort((a, b) => parts[a] - parts[b]).slice(0, 2);
+  worst.forEach((part, i) => {
+    text(ctx, `${PART_LABELS[part]} ${Math.round(parts[part])}%`,
+      x + 128, y + 46 + i * 26, 19, partColor(parts[part]), 900);
+  });
+}
+
 function drawBottomGauges(ctx, state) {
   const gauges = [
     ['THR', state.throttle * 100, P.gold],
     ['HEAT', state.heat, P.lava],
-    ['FUEL', state.fuel, P.green],
-    ['HULL', Object.values(state.parts).reduce((sum, value) => sum + value, 0) / 6, P.bone]
+    ['FUEL', state.fuel, P.green]
   ];
-  glowPanel(ctx, 270, 584, 604, 88, P.steel, 0.88);
+  glowPanel(ctx, 270, 584, 720, 88, P.steel, 0.88);
   gauges.forEach(([label, value, color], i) => {
     const x = 270 + i * 151;
     if (i > 0) line(ctx, x, 598, x, 658, '#66584f', 1);
@@ -55,6 +114,8 @@ function drawBottomGauges(ctx, state) {
     ctx.fillStyle = '#453e46'; ctx.fillRect(x + 15, 654, 101, 5);
     ctx.fillStyle = color; ctx.fillRect(x + 15, 654, 101 * Math.max(0, Math.min(1, value / 100)), 5);
   });
+  line(ctx, 723, 598, 723, 658, '#66584f', 1);
+  drawDamageDiagram(ctx, state, 723, 584);
 }
 
 function drawDepthVignette(ctx) {
@@ -72,68 +133,22 @@ function drawDepthVignette(ctx) {
 
 export function drawCoverScene(ctx, state, effects) {
   drawCaldera(ctx, state, state.time, { cover: true });
-  drawCoverRunway(ctx);
   drawDepthVignette(ctx);
   // One cover marker over the open lava corridor, clear of the decision card.
-  const ring = { x: 666, y: 318, r: 65 + (state.reducedMotion ? 0 : Math.sin(state.time * 2.5) * 3) };
-  // Side-rear bank exposes the lit fuselage and boom spacing above a soft lava shadow.
-  ctx.save(); ctx.globalAlpha = 0.3; ctx.filter = 'blur(12px)';
-  ctx.fillStyle = '#080a10'; ctx.beginPath(); ctx.ellipse(676, 600, 230, 35, -0.22, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  drawChaseAircraft(ctx, state, 700, 503, 1.34, -0.72);
-  ctx.shadowColor = '#ffd477'; ctx.shadowBlur = state.reducedMotion ? 0 : 27;
+  const ring = { x: 640, y: 350, r: 66 + Math.sin(state.time * 2.5) * 5 };
+  ctx.shadowColor = '#ffd477'; ctx.shadowBlur = 30;
   circle(ctx, ring.x, ring.y, ring.r, null, '#ffd477', 8);
   ctx.shadowBlur = 0;
-  circle(ctx, ring.x, ring.y, ring.r + 12, null, '#fff0b677', 2);
-  text(ctx, 'SEAL TARGET / 820 M', ring.x, ring.y - ring.r - 15, 15, P.bone, 900, 'center');
+  circle(ctx, ring.x, ring.y, ring.r + 13, null, '#fff0b677', 2);
+  text(ctx, 'SEAL TARGET  /  820 M', ring.x, ring.y - ring.r - 20, 16, P.bone, 900, 'center');
+  // The aircraft is foregrounded over the lava lake with cast shadow and heat haze.
+  ctx.save(); ctx.globalAlpha = 0.28; ctx.filter = 'blur(9px)';
+  ctx.fillStyle = '#080a10'; ctx.beginPath(); ctx.ellipse(640, 555, 220, 40, -0.06, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  drawChaseAircraft(ctx, state, 640, 500, 1.18, -0.11);
   drawTopStrip(ctx, state);
   drawDecisionCard(ctx, state);
-  text(ctx, `SEALS ${state.sealedFronts.length} / 6`, 1194, 78, 17, P.green, 900, 'right');
+  drawRecorderPanel(ctx, state);
   drawBottomGauges(ctx, state);
-  glowPanel(ctx, 856, 497, 328, 54, P.gold, 0.92);
-  text(ctx, `EVACUEES  ${state.stats.evacueesLifted || 0} / 12`, 1020, 530, 22, P.bone, 900, 'center');
-  drawRimBeacon(ctx, state);
-  text(ctx, 'X WINCH  ·  G GEAR  ·  RWY 09', 640, 706, 13, P.muted, 800, 'center');
+  text(ctx, 'A / D BANK   ·   W / S THROTTLE   ·   SPACE SEALANT', 640, 706, 13, P.muted, 800, 'center');
   effects.draw(ctx, state);
-}
-
-function drawRimBeacon(ctx, state) {
-  const pulse = state.reducedMotion ? 0 : Math.sin(state.time * 2.2) * 3;
-  ctx.save();
-  ctx.translate(1000, 453);
-  ctx.shadowColor = '#79e6dc'; ctx.shadowBlur = 14 + pulse;
-  ctx.strokeStyle = '#8df0df'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.arc(0, 0, 13 + pulse, Math.PI, Math.PI * 2); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#ffddb0'; ctx.beginPath(); ctx.arc(0, -3, 5, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = '#f3d4a2'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(0, 2); ctx.lineTo(0, 20); ctx.stroke();
-  ctx.strokeStyle = '#dae4dc'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, 18); ctx.lineTo(-7, 28); ctx.moveTo(0, 18); ctx.lineTo(7, 28); ctx.stroke();
-  ctx.strokeStyle = '#d9e4dc'; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
-  ctx.beginPath(); ctx.moveTo(-18, -45); ctx.lineTo(0, -12); ctx.stroke(); ctx.setLineDash([]);
-  ctx.restore();
-  text(ctx, state.evacueePriority ? 'CREW FIRST' : 'RIM BEACON', 1000, 493, 13, P.bone, 900, 'center');
-}
-
-function drawCoverRunway(ctx) {
-  // Tapered slab reads as an approach surface with a physical threshold and destination.
-  ctx.save();
-  ctx.shadowColor = '#ffb94c99'; ctx.shadowBlur = 18;
-  ctx.fillStyle = '#70605b';
-  ctx.beginPath(); ctx.moveTo(552, 302); ctx.lineTo(729, 302); ctx.lineTo(1030, 537); ctx.lineTo(338, 537); ctx.closePath(); ctx.fill();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = '#272c34';
-  ctx.beginPath(); ctx.moveTo(564, 307); ctx.lineTo(717, 307); ctx.lineTo(989, 524); ctx.lineTo(381, 524); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = '#f7e1b5'; ctx.lineWidth = 5;
-  ctx.beginPath(); ctx.moveTo(573, 317); ctx.lineTo(708, 317); ctx.stroke();
-  for (let i = 0; i < 7; i++) {
-    const t = i / 7;
-    const y = 327 + t * 174, half = 70 + t * 222;
-    ctx.fillStyle = i % 2 ? '#dfd0b3' : '#554e50';
-    ctx.fillRect(640 - half, y, half * 2, 3 + t * 3);
-  }
-  ctx.setLineDash([11, 13]); ctx.strokeStyle = '#f8edcd'; ctx.lineWidth = 4;
-  ctx.beginPath(); ctx.moveTo(640, 321); ctx.lineTo(640, 511); ctx.stroke(); ctx.setLineDash([]);
-  for (const x of [390, 980]) for (let i = 0; i < 6; i++) circle(ctx, x + (i % 2) * 8, 366 + i * 25, 4, '#ffdd77');
-  text(ctx, '09', 640, 483, 52, '#fff1d0', 900, 'center');
-  text(ctx, 'RWY 09  /  RIM APPROACH', 640, 552, 18, P.bone, 900, 'center');
-  ctx.restore();
 }

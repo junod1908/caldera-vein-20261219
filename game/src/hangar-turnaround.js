@@ -5,6 +5,7 @@ import { drawCampaignMap, drawFrontBadges } from './minimap-caldera.js';
 import { REFITS } from './refits-36.js';
 import { FEATS } from './feats-44.js';
 import { currentStage, currentFront } from './campaign-state.js';
+import { careerTotals } from './flight-recorder.js';
 
 function drawHangarShell(ctx) {
   ctx.fillStyle = '#211e27'; ctx.fillRect(0, 0, 1280, 720);
@@ -38,11 +39,11 @@ function drawRefitGrid(ctx, state, clickTargets) {
 
 function drawRecordPanel(ctx, state) {
   panel(ctx, 950, 235, 310, 256, '#b78054');
-  text(ctx, 'CAMPAIGN RECORD', 970, 264, 18, P.gold, 900);
+  text(ctx, 'CAREER RECORD — SEASON LOG', 970, 264, 16, P.gold, 900);
   text(ctx, `${state.sealedFronts.length} / 6 FRONTS SEALED`, 970, 296, 19, P.bone, 900);
   text(ctx, `${state.stats.completed} / 48 STAGES`, 970, 324, 16, P.bone, 700);
   text(ctx, `${state.feats.length} / 44 FEATS`, 970, 350, 16, P.bone, 700);
-  text(ctx, `AIRFRAME ${Math.round(state.airframe || Object.values(state.parts).reduce((a, b) => a + b, 0) / 6)}%`, 970, 376, 16, P.green, 800);
+  text(ctx, `RECORDER ${careerTotals(state).sortiesFlown} / 24 · AIRFRAME ${Math.round(state.airframe || Object.values(state.parts).reduce((a, b) => a + b, 0) / 6)}%`, 970, 376, 15, P.green, 800);
   text(ctx, `CREDITS ${state.credits.toLocaleString('en-US')}`, 970, 418, 21, P.gold, 900);
   text(ctx, 'NEXT STAGE', 970, 450, 11, P.muted, 800);
   text(ctx, currentStage(state).name, 970, 475, 16, P.bone, 900);

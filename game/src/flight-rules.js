@@ -1,6 +1,7 @@
 import { currentStage, setupStage, currentFront } from './campaign-state.js';
 import { radio } from './crew-radio.js';
 import { trackFeats } from './feats-44.js';
+import { recordSortie } from './flight-recorder.js';
 export function advanceStage(state, effects, audio) {
   const stage = currentStage(state);
   if (['seal', 'line'].includes(stage.kind) && state.stageHits < stage.required) return false;
@@ -25,6 +26,7 @@ export function advanceStage(state, effects, audio) {
   if (state.stageIndex === 0) { state.stageIndex = 1; setupStage(state); }
   else {
     state.stats.completed++;
+    recordSortie(state);
     if ((state.sortie - 1) % 4 === 3) state.sealedFronts.push(currentFront(state).id);
     if (state.sortie === 24) { endCampaign(state, 'win', 'VEIN SEALED'); audio.tone('win', state.muted); }
     else { state.sortie++; state.stageIndex = 0; state.screen = 'hangar'; state.staged = true; }

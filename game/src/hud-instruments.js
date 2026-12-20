@@ -118,12 +118,12 @@ export function drawCockpitHud(ctx, state, effects) {
   effects.draw(ctx, state);
 }
 function drawCockpitDial(ctx, x, y, [label, value, max, unit, color]) {
-  ctx.fillStyle = '#22232b'; ctx.fillRect(x - 56, y - 54, 112, 126);
+  ctx.fillStyle = '#31364a'; ctx.fillRect(x - 56, y - 54, 112, 126);
   ctx.strokeStyle = '#987c5c'; ctx.strokeRect(x - 56, y - 54, 112, 126);
-  ctx.beginPath(); ctx.arc(x, y, 36, 0, Math.PI * 2); ctx.fillStyle = '#0e131a'; ctx.fill(); ctx.strokeStyle = '#dcac70'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y, 38, 0, Math.PI * 2); ctx.fillStyle = '#1a2636'; ctx.fill(); ctx.strokeStyle = '#dcac70'; ctx.lineWidth = 2; ctx.stroke();
   const a = Math.PI * (0.8 + clamp(value / max, 0, 1) * 1.4);
   ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * 27, y + Math.sin(a) * 27); ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
-  text(ctx, Math.round(value), x, y + 8, 18, P.bone, 800, 'center');
+  text(ctx, Math.round(value), x, y + 8, 20, P.bone, 900, 'center');
   text(ctx, label, x, y + 64, 13, color, 800, 'center');
   text(ctx, unit, x, y - 40, 10, P.muted, 700, 'center');
 }

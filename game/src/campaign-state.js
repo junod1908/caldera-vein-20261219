@@ -4,6 +4,7 @@ import { STAGES } from './stages-48.js';
 import { SORTIES } from './sorties-24.js';
 import { initEvacuees } from './evacuee-lift.js';
 import { resetRunway } from './rim-runway-landing.js';
+import { initFlightRecorder } from './flight-recorder.js';
 export function createCampaign(seed = 1) {
   const state = {
     seed, screen: 'title', screens: [], view: 'chase', sortie: 1, stageIndex: 0,
@@ -29,6 +30,7 @@ export function createCampaign(seed = 1) {
     reducedFlash: true, shakeStrength: 0.6, lastDrop: -10
   };
   initEvacuees(state);
+  initFlightRecorder(state);
   state.activeFront = 0;
   resetRunway(state);
   return state;
